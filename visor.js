@@ -1,12 +1,14 @@
 // Galeria con visor 360 de Artesania Bonet.
 // Uso: <div class="ab-visor" data-producto="gallina" data-fotos="4" data-nombre="Gallina en su nido"></div> y este script.
 // Cada producto tiene una carpeta con sus fotos (1.jpg, 2.jpg...) y 48 vistas (giro/00.jpg a giro/47.jpg), una cada 7,5 grados.
+// Opcional: data-zona="x,y,lado" (recorte de las vistas, en pixeles) y data-moneda="1" (boton que aleja la vista y muestra
+// moneda.webp encima, con mini.jpg como miniatura ya recortada).
 // Si la ficha ya tiene una foto de Hooba, la galeria ocupa su sitio. Si este script no carga, la foto de Hooba se queda.
 (() => {
   const base = document.currentScript.src.replace(/visor\.js.*$/, '');
   const N = 48, mod = v => ((v % N) + N) % N, ok = q => q && q.complete && q.naturalWidth;
   const ca = document.documentElement.lang.startsWith('ca');
-  const T = ca ? { g: 'Arrossega per girar', a: 'Anterior', s: 'Següent', f: 'foto', v: 'vista 360°' } : { g: 'Arrastra para girar', a: 'Anterior', s: 'Siguiente', f: 'foto', v: 'vista 360°' };
+  const T = ca ? { g: 'Arrossega per girar', a: 'Anterior', s: 'Següent', f: 'foto', v: 'vista 360°', m: 'Veure amb moneda d’1 €', o: 'Amagar la moneda' } : { g: 'Arrastra para girar', a: 'Anterior', s: 'Siguiente', f: 'foto', v: 'vista 360°', m: 'Ver con moneda de 1 €', o: 'Ocultar moneda' };
   const el = (t, c, p) => { const e = document.createElement(t); if (c) e.className = c; if (p) p.append(e); return e; };
   const css = `.ab-visor{width:100%;min-width:0;max-width:640px;margin:0 auto 24px}.ab-visor *{box-sizing:border-box}
 .ab-marco{position:relative}
@@ -16,7 +18,8 @@
 .ab-hoja canvas{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:pan-y;cursor:grab}
 .ab-pista span{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#fff;color:#111;border-radius:20px;padding:6px 14px;font-size:14px;line-height:1.4;white-space:nowrap;pointer-events:none}
 .ab-visor button{appearance:none;margin:0;font:inherit;color:#111;cursor:pointer}
-.ab-visor .ab-fl{position:absolute;top:50%;width:44px;height:44px;margin-top:-22px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.9);display:flex;align-items:center;justify-content:center}.ab-fl svg{width:20px;height:20px}.ab-visor .ab-fl:disabled{opacity:0;pointer-events:none}
+.ab-visor .ab-fl{position:absolute;bottom:8px;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.9);display:flex;align-items:center;justify-content:center}.ab-fl svg{width:20px;height:20px}.ab-visor .ab-fl:disabled{opacity:0;pointer-events:none}
+.ab-visor .ab-mon{position:absolute;left:12px;top:12px;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:#fff;font-size:15px;line-height:1.2}
 .ab-tira{display:flex;gap:8px;margin-top:8px;padding:2px;overflow-x:auto;scrollbar-width:thin}
 .ab-visor .ab-mini{position:relative;flex:0 0 72px;width:72px;height:72px;padding:0;border:0;border-radius:6px;overflow:hidden;background:#eee;outline:1px solid #ccc}.ab-visor .ab-mini[aria-current=true]{outline:2px solid #c62828}
 .ab-mini img{display:block;width:100%;height:100%;max-width:none;object-fit:cover}.ab-mini b{position:absolute;inset:auto 0 0;padding:2px 0;background:#c62828;color:#fff;font-size:12px;line-height:1.4;text-align:center}
@@ -31,9 +34,10 @@
     return null;
   };
 
-  const visor = (box, dir, nombre) => {
+  const visor = (box, dir, nombre, zona, capa) => {
     const im = [], c = el('canvas'), x = c.getContext('2d'), t = el('span');
     let a = 0, last = null, shown = -1, visible = false, listo = false, auto = !matchMedia('(prefers-reduced-motion:reduce)').matches, empezado = false;
+    let mon = null, k = 0, meta = 0, tk = 0; // k: 0 = recorte sin moneda, 1 = vista entera con moneda
     c.tabIndex = 0;
     c.setAttribute('role', 'img');
     c.setAttribute('aria-label', nombre + ', ' + T.v);
@@ -45,7 +49,11 @@
       const s = Math.round(c.clientWidth * Math.min(devicePixelRatio || 1, 2));
       if (!q || !s) return;
       if (c.width !== s) c.width = c.height = s;
-      x.drawImage(q, 0, 0, s, s);
+      const W = q.naturalWidth, z = zona && zona.length === 3 ? zona : [0, 0, W], e = k * k * (3 - 2 * k), m = v => v * (1 - e), l = z[2] + (W - z[2]) * e;
+      const r = [m(z[0]), m(z[1]), l, l, 0, 0, s, s];
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(q, ...r);
+      if (e && ok(mon)) { x.globalAlpha = e; x.drawImage(mon, ...r); x.globalAlpha = 1; }
     };
     const load = i => new Promise(r => {
       const q = im[i] = new Image();
@@ -69,12 +77,35 @@
     c.onpointerup = c.onpointercancel = () => last = null;
     c.onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { stop(); a += d; draw(); e.preventDefault(); } };
     addEventListener('resize', draw);
+    const anima = n => {
+      const d = Math.min(60, n - tk) / 450;
+      tk = n;
+      k = matchMedia('(prefers-reduced-motion:reduce)').matches ? meta : meta > k ? Math.min(meta, k + d) : Math.max(meta, k - d);
+      draw();
+      if (k !== meta) requestAnimationFrame(anima);
+    };
+    const boton = () => {
+      const b = el('button', 'ab-mon', box);
+      b.type = 'button';
+      b.textContent = T.m;
+      mon = new Image();
+      mon.onload = draw;
+      mon.onerror = () => b.remove();
+      mon.src = capa;
+      b.onclick = () => {
+        meta = meta ? 0 : 1;
+        b.textContent = meta ? T.o : T.m;
+        tk = performance.now();
+        requestAnimationFrame(anima);
+      };
+    };
     const cargar = async () => { // las 48 vistas solo se bajan al llegar al visor
       if (empezado) return;
       empezado = true;
       await load(0);
       if (!ok(im[0])) return;
       box.append(c, t);
+      if (capa) boton();
       draw();
       const L = [...Array(N).keys()].slice(1);
       await Promise.all([0, 1, 2, 3].map(async () => { while (L.length) await load(L.shift()); }));
@@ -102,7 +133,7 @@
     const ir = (i, suave = true) => pista.scrollTo({ left: i * pista.clientWidth, behavior: suave && !matchMedia('(prefers-reduced-motion:reduce)').matches ? 'smooth' : 'auto' });
     orden.forEach((k, i) => {
       const h = el('div', 'ab-hoja', pista), f = el('img', '', h), m = el('button', 'ab-mini', tira), g = el('img', '', m);
-      const src = k ? carpeta + k + '.jpg' : carpeta + 'giro/00.jpg', alt = nombre + ', ' + (k ? T.f + ' ' + k : T.v);
+      const src = carpeta + (k ? k + '.jpg' : cont.dataset.moneda ? 'mini.jpg' : 'giro/00.jpg'), alt = nombre + ', ' + (k ? T.f + ' ' + k : T.v);
       if (i) f.loading = 'lazy';
       f.alt = k ? alt : '';
       f.src = src;
@@ -111,7 +142,7 @@
       m.type = 'button';
       m.setAttribute('aria-label', alt);
       m.onclick = () => ir(i);
-      if (!k) { el('b', '', m).textContent = '3D'; visor(h, carpeta + 'giro/', nombre); }
+      if (!k) { el('b', '', m).textContent = '3D'; visor(h, carpeta + 'giro/', nombre, (cont.dataset.zona || '').split(',').map(Number), cont.dataset.moneda && carpeta + 'moneda.webp'); }
       hojas.push(h);
       minis.push(m);
     });
