@@ -236,9 +236,9 @@
         b.style.top = y + '%';
         b.setAttribute('aria-label', t);
         b.onclick = () => {
-          const z = 2.6, c = v => Math.max(50 - 50 * z + 0, Math.min(0, 50 - v * z)); // sin salirse de la foto
+          const z = 2.6, c = (v, m) => Math.max(100 - 100 * z, Math.min(0, m - v * z)); // sin salirse de la foto
           q.style.transformOrigin = '0 0';
-          q.style.transform = `translate(${Math.max(100 - 100 * z, c(x))}%,${Math.max(100 - 100 * z, Math.min(0, 42 - y * z))}%) scale(${z})`;
+          q.style.transform = `translate(${c(x, 50)}%,${c(y, 42)}%) scale(${z})`;
           h0.classList.add('ab-cerca');
           nota.textContent = '';
           el('b', '', nota).textContent = t;
