@@ -11,7 +11,7 @@
   const T = ca ? { g: 'Arrossega per girar', a: 'Anterior', s: 'Següent', f: 'foto', v: 'vista 360°', m: 'Veure amb moneda d’1 €', o: 'Amagar la moneda' } : { g: 'Arrastra para girar', a: 'Anterior', s: 'Siguiente', f: 'foto', v: 'vista 360°', m: 'Ver con moneda de 1 €', o: 'Ocultar moneda' };
   const el = (t, c, p) => { const e = document.createElement(t); if (c) e.className = c; if (p) p.append(e); return e; };
   const css = `.ab-visor{width:100%;min-width:0;max-width:640px;margin:0 auto 24px}.ab-visor *{box-sizing:border-box}
-.ab-marco{position:relative}
+.ab-marco{border-radius:16px;overflow:hidden;position:relative}
 .ab-pista{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}.ab-pista::-webkit-scrollbar{display:none}
 .ab-hoja{position:relative;flex:0 0 100%;min-width:0;aspect-ratio:1;overflow:hidden;scroll-snap-align:start;scroll-snap-stop:always;background:#eee}
 .ab-hoja img{display:block;width:100%;height:100%;max-width:none;object-fit:cover}
@@ -175,6 +175,16 @@
     const mover = () => { if (!h) return; [...h.children].forEach(e => e.style.setProperty('display', 'none', 'important')); h.append(cont); };
     ok(primera) ? mover() : primera.addEventListener('load', mover, { once: true });
   };
-  const all = () => document.querySelectorAll('.ab-visor[data-producto]').forEach(start);
+  const all = () => {
+    document.querySelectorAll('.ab-visor[data-producto]').forEach(start);
+    // foto pequeña de las piezas relacionadas
+    document.querySelectorAll('a[data-foto]').forEach(a => {
+      const i = new Image();
+      i.alt = '';
+      i.loading = 'lazy';
+      i.src = base + a.dataset.foto.replace(/[^a-z0-9-]/g, '') + '/r.jpg';
+      a.prepend(i);
+    });
+  };
   document.readyState === 'loading' ? addEventListener('DOMContentLoaded', all) : all();
 })();
